@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d2942">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230d2942'/%3E%3Cpath d='M32 9C24 22 17 30 17 40a15 15 0 0 0 30 0C47 30 40 22 32 9Z' fill='%2332aaa0'/%3E%3C/svg%3E">
+  <title>2026 Water Collection Dashboard</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #132d45;
+      --muted: #728397;
+      --line: #e5ebf1;
+      --paper: #fff;
+      --canvas: #f3f6f9;
+      --navy: #0d2942;
+      --blue: #2879ad;
+      --teal: #168b83;
+      --mint: #e9f6f3;
+      --shadow: 0 12px 32px rgb(22 46 69 / 6%);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font: 14px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    button, select, input { font: inherit; }
+    .shell { max-width: 1440px; margin: auto; padding: 28px clamp(16px, 3vw, 42px) 48px; }
+    .hero {
+      position: relative;
+      overflow: hidden;
+      padding: clamp(24px, 4vw, 42px);
+      border-radius: 22px;
+      background: linear-gradient(118deg, #0d2942 0%, #164664 65%, #187d7b 125%);
+      color: white;
+      box-shadow: var(--shadow);
+    }
+    .hero::after {
+      position: absolute;
+      right: -56px;
+      bottom: -180px;
+      width: 390px;
+      height: 390px;
+      border: 1px solid rgb(255 255 255 / 13%);
+      border-radius: 50%;
+      box-shadow: 0 0 0 44px rgb(255 255 255 / 4%), 0 0 0 88px rgb(255 255 255 / 3%);
+      content: "";
+    }
+    .eyebrow { margin: 0 0 9px; color: #a7dcd5; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(26px, 4vw, 39px); line-height: 1.12; letter-spacing: -.035em; }
+    .hero p:last-child { margin: 12px 0 0; color: #d3e2ec; font-size: 14px; }
+    .hero-date {
+      position: absolute;
+      z-index: 1;
+      right: 34px;
+      bottom: 30px;
+      color: #c9e6e2;
+      font-size: 12px;
+      text-align: right;
+    }
+    .filters {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(140px, 1fr)) minmax(210px, 1.5fr) auto;
+      gap: 12px;
+      margin: 18px 0;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--paper);
+      box-shadow: var(--shadow);
+    }
+    .field { display: grid; gap: 5px; }
+    .field label { color: var(--muted); font-size: 11px; font-weight: 750; }
+    .field select, .field input {
+      width: 100%;
+      min-height: 40px;
+      padding: 8px 11px;
+      border: 1px solid #dce4eb;
+      border-radius: 9px;
+      background: #fff;
+      color: var(--ink);
+      outline: none;
+    }
+    .field select:focus, .field input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgb(40 121 173 / 12%); }
+    .reset {
+      align-self: end;
+      min-height: 40px;
+      padding: 0 15px;
+      border: 1px solid #dce4eb;
+      border-radius: 9px;
+      background: #fff;
+      color: var(--ink);
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .reset:hover { background: #f5f8fa; }
+    .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .card, .panel {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--paper);
+      box-shadow: var(--shadow);
+    }
+    .card { min-height: 118px; padding: 18px 20px; }
+    .card-label { color: var(--muted); font-size: 12px; font-weight: 700; }
+    .card-value { margin-top: 6px; color: var(--navy); font-size: clamp(24px, 3vw, 31px); font-weight: 800; letter-spacing: -.04em; }
+    .card-note { margin-top: 3px; color: #8a98a8; font-size: 11px; }
+    .grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; margin-top: 14px; }
+    .panel { min-width: 0; padding: 20px; }
+    .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    .panel h2 { margin: 0; font-size: 16px; letter-spacing: -.02em; }
+    .panel-sub { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+    .chart { display: flex; min-height: 210px; align-items: end; gap: clamp(4px, 1.1vw, 13px); padding: 12px 2px 0; }
+    .chart-col { display: flex; min-width: 0; height: 188px; flex: 1; flex-direction: column; align-items: center; justify-content: end; gap: 7px; }
+    .chart-value { min-height: 14px; color: var(--muted); font-size: 9px; white-space: nowrap; }
+    .bar-track { display: flex; width: min(100%, 34px); height: 140px; align-items: end; overflow: hidden; border-radius: 6px 6px 3px 3px; background: #f0f4f7; }
+    .bar { width: 100%; min-height: 2px; border-radius: 6px 6px 0 0; background: linear-gradient(180deg, #32aaa0, #178c85); transition: height .25s ease; }
+    .chart-label { color: var(--muted); font-size: 10px; white-space: nowrap; }
+    .rank-list { display: grid; gap: 12px; }
+    .rank-row { display: grid; grid-template-columns: minmax(72px, 1fr) minmax(80px, 2fr) auto; align-items: center; gap: 10px; }
+    .rank-name { overflow: hidden; font-size: 12px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+    .rank-track { height: 9px; overflow: hidden; border-radius: 99px; background: #edf2f5; }
+    .rank-bar { height: 100%; border-radius: inherit; background: linear-gradient(90deg, #2879ad, #57a3c2); }
+    .rank-value { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .detail { margin-top: 14px; padding: 0; overflow: hidden; }
+    .detail .panel-head { padding: 20px 20px 0; }
+    .count-pill { padding: 5px 9px; border-radius: 99px; background: var(--mint); color: #137c72; font-size: 11px; font-weight: 800; white-space: nowrap; }
+    .table-wrap { max-height: 560px; overflow: auto; border-top: 1px solid var(--line); }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; white-space: nowrap; }
+    th { position: sticky; z-index: 1; top: 0; padding: 11px 12px; background: #f6f9fb; color: #6b7b8c; font-size: 10px; font-weight: 800; letter-spacing: .035em; text-align: left; text-transform: uppercase; }
+    td { padding: 10px 12px; border-top: 1px solid #edf1f4; }
+    tbody tr:hover { background: #f8fbfc; }
+    .person { font-weight: 750; }
+    .numeric { font-variant-numeric: tabular-nums; text-align: right; }
+    .amount { color: #14796f; font-weight: 750; }
+    .empty { padding: 38px 14px; color: var(--muted); text-align: center; }
+    .notice { margin: 14px 2px 0; color: var(--muted); font-size: 11px; }
+    footer { display: flex; justify-content: space-between; gap: 12px; margin-top: 18px; color: #8795a5; font-size: 10px; }
+    @media (max-width: 950px) {
+      .filters { grid-template-columns: repeat(3, minmax(130px, 1fr)); }
+      .grid { grid-template-columns: 1fr; }
+      .hero-date { position: static; margin-top: 18px; text-align: left; }
+    }
+    @media (max-width: 620px) {
+      .shell { padding: 14px 12px 30px; }
+      .hero { border-radius: 16px; }
+      .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 12px; }
+      .field.search { grid-column: 1 / -1; }
+      .cards { grid-template-columns: repeat(2, 1fr); gap: 9px; }
+      .card { min-height: 102px; padding: 13px; }
+      .card-value { font-size: 24px; }
+      .panel { padding: 15px; }
+      .chart { gap: 3px; }
+      .chart-value { font-size: 8px; }
+      .chart-label { font-size: 9px; }
+      footer { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="hero">
+      <p class="eyebrow">Annual overview · 2026</p>
+      <h1>Water Collection Dashboard</h1>
+      <p>Income, collector performance, and individual meter readings in one place.</p>
+      <div class="hero-date">Updated from the supplied 2026 workbook</div>
+    </header>
+
+    <section class="filters" aria-label="Dashboard filters">
+      <div class="field">
+        <label for="month">Month</label>
+        <select id="month"><option value="">All months</option></select>
+      </div>
+      <div class="field">
+        <label for="group">Group</label>
+        <select id="group"><option value="">All groups</option></select>
+      </div>
+      <div class="field">
+        <label for="collector">Collector</label>
+        <select id="collector"><option value="">All collectors</option></select>
+      </div>
+      <div class="field search">
+        <label for="search">Find an individual</label>
+        <input id="search" type="search" placeholder="Name or meter number">
+      </div>
+      <button class="reset" id="reset" type="button">Reset filters</button>
+    </section>
+
+    <section class="cards" aria-label="Summary metrics">
+      <article class="card"><div class="card-label">Payments collected</div><div class="card-value" id="income">—</div><div class="card-note">Based on numeric PAYMENTS entries</div></article>
+      <article class="card"><div class="card-label">Billing records</div><div class="card-value" id="records">—</div><div class="card-note">For the selected filters</div></article>
+      <article class="card"><div class="card-label">Water usage</div><div class="card-value" id="usage">—</div><div class="card-note">Cubic meters recorded</div></article>
+      <article class="card"><div class="card-label">Individuals</div><div class="card-value" id="people">—</div><div class="card-note">Unique names in view</div></article>
+    </section>
+
+    <section class="grid">
+      <article class="panel">
+        <div class="panel-head"><div><h2>Monthly income</h2><p class="panel-sub">Filtered by group, collector, and search</p></div></div>
+        <div class="chart" id="month-chart" aria-label="Monthly income bar chart"></div>
+      </article>
+      <article class="panel">
+        <div class="panel-head"><div><h2>Income by group</h2><p class="panel-sub">Totals for the selected records</p></div></div>
+        <div class="rank-list" id="group-chart"></div>
+      </article>
+      <article class="panel">
+        <div class="panel-head"><div><h2>Income by collector</h2><p class="panel-sub">Totals for the selected records</p></div></div>
+        <div class="rank-list" id="collector-chart"></div>
+      </article>
+      <article class="panel">
+        <div class="panel-head"><div><h2>Reading snapshot</h2><p class="panel-sub">Latest current reading in the selected records</p></div></div>
+        <div class="rank-list" id="reading-chart"></div>
+      </article>
+    </section>
+
+    <section class="panel detail">
+      <div class="panel-head">
+        <div><h2>Individual readings &amp; payments</h2><p class="panel-sub">Previous and current readings for each billing cycle</p></div>
+        <span class="count-pill" id="row-count">0 records</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>Collection date</th><th>Group</th><th>Meter</th><th>Individual</th>
+            <th class="numeric">Previous</th><th class="numeric">Current</th><th class="numeric">Usage</th>
+            <th>Collector</th><th class="numeric">Payments</th>
+          </tr></thead>
+          <tbody id="details"></tbody>
+        </table>
+      </div>
+    </section>
+    <p class="notice" id="data-note"></p>
+    <footer><span>2026 Water Collection · Dashboard</span><span>Filter and search results update instantly in your browser.</span></footer>
+  </main>
+  <script src="data.js"></script>
+  <script>
+    (() => {
+      const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+      const data = window.COLLECTION_DATA;
+      const $ = (id) => document.getElementById(id);
+      const peso = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", maximumFractionDigits: 2 });
+      const whole = new Intl.NumberFormat("en-PH", { maximumFractionDigits: 0 });
+      const monthEl = $("month"), groupEl = $("group"), collectorEl = $("collector");
+      const escapeHtml = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+      const money = (v) => peso.format(Number(v) || 0);
+      const noValue = (v) => v === null || v === undefined ? "—" : whole.format(v);
+
+      for (const [select, values] of [
+        [groupEl, [...new Set(data.records.map((r) => r.group))].sort()],
+        [collectorEl, [...new Set(data.records.map((r) => r.collector))].sort()]
+      ]) {
+        for (const value of values) {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = value;
+          select.append(option);
+        }
+      }
+      monthNames.forEach((name, i) => {
+        const option = document.createElement("option");
+        option.value = String(i + 1);
+        option.textContent = name;
+        monthEl.append(option);
+      });
+
+      function currentView() {
+        const query = $("search").value.trim().toLocaleLowerCase();
+        return data.records.filter((r) =>
+          (!monthEl.value || r.month === Number(monthEl.value)) &&
+          (!groupEl.value || r.group === groupEl.value) &&
+          (!collectorEl.value || r.collector === collectorEl.value) &&
+          (!query || `${r.name} ${r.meter}`.toLocaleLowerCase().includes(query))
+        );
+      }
+
+      function bars(container, values, formatValue, emptyText) {
+        const items = Object.entries(values).sort((a, b) => b[1] - a[1]);
+        const max = Math.max(0, ...items.map(([, v]) => v));
+        if (!items.length || max <= 0) {
+          container.innerHTML = `<div class="empty">${emptyText}</div>`;
+          return;
+        }
+        container.innerHTML = items.map(([name, value]) => `
+          <div class="rank-row" title="${escapeHtml(name)}: ${escapeHtml(formatValue(value))}">
+            <span class="rank-name">${escapeHtml(name)}</span>
+            <div class="rank-track"><div class="rank-bar" style="width:${Math.max(1, value / max * 100)}%"></div></div>
+            <span class="rank-value">${escapeHtml(formatValue(value))}</span>
+          </div>`).join("");
+      }
+
+      function render() {
+        const rows = currentView();
+        const withPayment = rows.filter((r) => r.payment !== null);
+        const income = withPayment.reduce((sum, r) => sum + r.payment, 0);
+        const usage = rows.reduce((sum, r) => sum + (Number(r.usage) || 0), 0);
+        const people = new Set(rows.map((r) => r.name)).size;
+        $("income").textContent = money(income);
+        $("records").textContent = whole.format(rows.length);
+        $("usage").textContent = `${whole.format(usage)} m³`;
+        $("people").textContent = whole.format(people);
+        $("row-count").textContent = `${whole.format(rows.length)} records`;
+
+        const chartRows = rows.filter((r) => !monthEl.value || r.month === Number(monthEl.value));
+        const monthTotals = Object.fromEntries(monthNames.map((name, i) => [name.slice(0, 3), 0]));
+        chartRows.forEach((r) => { if (r.payment !== null) monthTotals[monthNames[r.month - 1].slice(0, 3)] += r.payment; });
+        const maxMonth = Math.max(1, ...Object.values(monthTotals));
+        $("month-chart").innerHTML = Object.entries(monthTotals).map(([name, amount]) => `
+          <div class="chart-col" title="${name}: ${escapeHtml(money(amount))}">
+            <span class="chart-value">${amount ? escapeHtml(money(amount).replace("PHP", "₱")) : ""}</span>
+            <div class="bar-track"><div class="bar" style="height:${Math.max(amount ? 2 : 0, amount / maxMonth * 100)}%"></div></div>
+            <span class="chart-label">${name}</span>
+          </div>`).join("");
+
+        const byGroup = {}, byCollector = {};
+        rows.forEach((r) => {
+          if (r.payment === null) return;
+          byGroup[r.group] = (byGroup[r.group] || 0) + r.payment;
+          byCollector[r.collector] = (byCollector[r.collector] || 0) + r.payment;
+        });
+        bars($("group-chart"), byGroup, money, "No group payments in this view.");
+        bars($("collector-chart"), byCollector, money, "No collector payments in this view.");
+
+        const latest = new Map();
+        rows.forEach((r) => {
+          const key = `${r.meter}-${r.name}`;
+          if (!latest.has(key) || r.date > latest.get(key).date) latest.set(key, r);
+        });
+        const latestRows = [...latest.values()].sort((a, b) => (Number(b.current) || 0) - (Number(a.current) || 0)).slice(0, 8);
+        $("reading-chart").innerHTML = latestRows.length ? latestRows.map((r) => `
+          <div class="rank-row" title="${escapeHtml(r.name)}">
+            <span class="rank-name">${escapeHtml(r.name)}</span>
+            <div class="rank-track"><div class="rank-bar" style="width:${Math.max(1, (Number(r.current) || 0) / Math.max(1, ...latestRows.map((x) => Number(x.current) || 0)) * 100)}%"></div></div>
+            <span class="rank-value">${noValue(r.current)}</span>
+          </div>`).join("") : '<div class="empty">No readings in this view.</div>';
+
+        rows.sort((a, b) => b.date.localeCompare(a.date) || a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
+        $("details").innerHTML = rows.length ? rows.map((r) => `
+          <tr>
+            <td>${escapeHtml(new Date(`${r.date}T00:00:00`).toLocaleDateString("en-PH", { day: "2-digit", month: "short", year: "numeric" }))}</td>
+            <td>${escapeHtml(r.group)}</td><td>${escapeHtml(r.meter)}</td>
+            <td class="person">${escapeHtml(r.name)}</td>
+            <td class="numeric">${noValue(r.previous)}</td><td class="numeric">${noValue(r.current)}</td>
+            <td class="numeric">${noValue(r.usage)}</td><td>${escapeHtml(r.collector)}</td>
+            <td class="numeric amount">${r.payment === null ? "—" : escapeHtml(money(r.payment))}</td>
+          </tr>`).join("") : '<tr><td class="empty" colspan="9">No matching records.</td></tr>';
+      }
+
+      [monthEl, groupEl, collectorEl].forEach((el) => el.addEventListener("change", render));
+      $("search").addEventListener("input", render);
+      $("reset").addEventListener("click", () => { monthEl.value = ""; groupEl.value = ""; collectorEl.value = ""; $("search").value = ""; render(); });
+      $("data-note").textContent = `${data.missingPayments} source records had no numeric payment amount and are excluded from income totals. Data is embedded in this public site.`;
+      render();
+    })();
+  </script>
+</body>
+</html>
