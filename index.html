@@ -128,6 +128,20 @@
     .rank-value { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .detail { margin-top: 14px; padding: 0; overflow: hidden; }
     .detail .panel-head { padding: 20px 20px 0; }
+    .entry-panel { margin-top: 14px; }
+    .entry-form { display: grid; grid-template-columns: repeat(4, minmax(150px, 1fr)); gap: 12px; }
+    .entry-form .field select, .entry-form .field input { min-height: 42px; }
+    .reading-preview { display: flex; min-height: 42px; align-items: center; gap: 8px; padding: 8px 11px; border: 1px solid var(--line); border-radius: 9px; background: #f7fafb; color: var(--muted); font-size: 12px; }
+    .reading-preview strong { color: var(--ink); }
+    .entry-actions { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+    .primary-button { min-height: 42px; padding: 0 17px; border: 0; border-radius: 9px; background: var(--teal); color: white; font-weight: 750; cursor: pointer; }
+    .primary-button:hover { background: #11766f; }
+    .entry-status { min-height: 20px; color: var(--muted); font-size: 12px; }
+    .entry-status.error { color: #b42318; }
+    .entry-status.success { color: #137c72; }
+    .entry-table-wrap { max-height: 350px; margin-top: 16px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+    .delete-entry { padding: 5px 9px; border: 1px solid #e6c6c3; border-radius: 7px; background: #fff; color: #a63d35; font-size: 11px; font-weight: 700; cursor: pointer; }
+    .delete-entry:hover { background: #fff6f5; }
     .count-pill { padding: 5px 9px; border-radius: 99px; background: var(--mint); color: #137c72; font-size: 11px; font-weight: 800; white-space: nowrap; }
     .table-wrap { max-height: 560px; overflow: auto; border-top: 1px solid var(--line); }
     table { width: 100%; border-collapse: collapse; font-size: 12px; white-space: nowrap; }
@@ -157,6 +171,8 @@
       .chart { gap: 3px; }
       .chart-value { font-size: 8px; }
       .chart-label { font-size: 9px; }
+      .entry-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .entry-form .member-field { grid-column: 1 / -1; }
       footer { flex-direction: column; }
     }
   </style>
@@ -216,6 +232,56 @@
       </article>
     </section>
 
+    <section class="panel entry-panel" aria-labelledby="entry-title">
+      <div class="panel-head">
+        <div><h2 id="entry-title">Add upcoming reading</h2><p class="panel-sub">Record the next meter reading; previous reading is filled from the latest available record.</p></div>
+        <span class="count-pill" id="entry-count">0 saved</span>
+      </div>
+      <form id="reading-form">
+        <div class="entry-form">
+          <div class="field">
+            <label for="reading-date">Reading date</label>
+            <input id="reading-date" type="date" required>
+          </div>
+          <div class="field member-field">
+            <label for="reading-member">Individual</label>
+            <select id="reading-member" required><option value="">Choose an individual</option></select>
+          </div>
+          <div class="field">
+            <label for="reading-previous">Previous reading</label>
+            <input id="reading-previous" type="number" step="any" readonly placeholder="Select an individual">
+          </div>
+          <div class="field">
+            <label for="reading-current">Current reading</label>
+            <input id="reading-current" type="number" min="0" step="any" required placeholder="Enter meter reading">
+          </div>
+          <div class="field">
+            <label>Meter / group</label>
+            <div class="reading-preview"><span id="reading-meter">Meter —</span><strong>·</strong><span id="reading-group">Group —</span></div>
+          </div>
+          <div class="field">
+            <label for="reading-collector">Collector</label>
+            <input id="reading-collector" type="text" list="collector-options" maxlength="80" required placeholder="Collector name">
+            <datalist id="collector-options"></datalist>
+          </div>
+        </div>
+        <div class="entry-actions">
+          <button class="primary-button" type="submit">Save reading</button>
+          <span class="entry-status" id="entry-status" role="status" aria-live="polite"></span>
+        </div>
+      </form>
+      <div class="entry-table-wrap">
+        <table>
+          <thead><tr>
+            <th>Reading date</th><th>Group</th><th>Meter</th><th>Individual</th>
+            <th class="numeric">Previous</th><th class="numeric">Current</th><th class="numeric">Usage</th>
+            <th>Collector</th><th>Action</th>
+          </tr></thead>
+          <tbody id="upcoming-readings"></tbody>
+        </table>
+      </div>
+    </section>
+
     <section class="panel detail">
       <div class="panel-head">
         <div><h2>Individual readings &amp; payments</h2><p class="panel-sub">Previous and current readings for each billing cycle</p></div>
@@ -247,6 +313,90 @@
       const escapeHtml = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
       const money = (v) => peso.format(Number(v) || 0);
       const noValue = (v) => v === null || v === undefined ? "—" : whole.format(v);
+      const storageKey = "water-collection-2026-upcoming-readings";
+      let savedReadings = [];
+      let storageError = "";
+      try {
+        const stored = JSON.parse(localStorage.getItem(storageKey) || "[]");
+        if (!Array.isArray(stored)) throw new Error("Saved reading data is not a list.");
+        savedReadings = stored;
+      } catch (error) {
+        storageError = `Could not load saved readings: ${error.message}`;
+      }
+
+      const membersById = new Map();
+      data.records.forEach((record) => {
+        const id = `${record.meter}|${record.group}|${record.name}`;
+        const existing = membersById.get(id);
+        if (!existing || record.date > existing.date) membersById.set(id, { ...record, id });
+      });
+      const members = [...membersById.values()].sort((a, b) => a.name.localeCompare(b.name) || String(a.meter).localeCompare(String(b.meter)));
+      const memberSelect = $("reading-member");
+      members.forEach((member) => {
+        const option = document.createElement("option");
+        option.value = member.id;
+        option.textContent = `${member.name} · Meter ${member.meter} · ${member.group}`;
+        memberSelect.append(option);
+      });
+      [...new Set(data.records.map((r) => r.collector).filter((value) => value && value !== "Unassigned"))].sort().forEach((name) => {
+        const option = document.createElement("option");
+        option.value = name;
+        $("collector-options").append(option);
+      });
+
+      function localDateString(date) {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, "0");
+        const day = String(date.getDate()).padStart(2, "0");
+        return `${year}-${month}-${day}`;
+      }
+      const today = new Date();
+      const todayString = localDateString(today);
+      const latestDate = data.records.reduce((latest, record) => record.date > latest ? record.date : latest, "");
+      const anchor = latestDate > todayString ? new Date(`${latestDate}T00:00:00`) : today;
+      const nextDate = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
+      if (anchor.getDate() < 10) nextDate.setDate(10);
+      else if (anchor.getDate() < 25) nextDate.setDate(25);
+      else nextDate.setMonth(nextDate.getMonth() + 1, 10);
+      $("reading-date").min = todayString;
+      $("reading-date").value = localDateString(nextDate);
+
+      function setEntryStatus(message, kind = "") {
+        const status = $("entry-status");
+        status.textContent = message;
+        status.className = `entry-status${kind ? ` ${kind}` : ""}`;
+      }
+
+      function syncMemberFields() {
+        const member = membersById.get(memberSelect.value);
+        $("reading-previous").value = member && member.current !== null ? member.current : "";
+        $("reading-meter").textContent = `Meter ${member ? member.meter : "—"}`;
+        $("reading-group").textContent = `Group ${member ? member.group : "—"}`;
+      }
+
+      function persistReadings() {
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(savedReadings));
+          return true;
+        } catch (error) {
+          setEntryStatus(`Could not save reading: ${error.message}`, "error");
+          return false;
+        }
+      }
+
+      function renderUpcomingReadings() {
+        $("entry-count").textContent = `${whole.format(savedReadings.length)} saved`;
+        const sorted = [...savedReadings].sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name));
+        $("upcoming-readings").innerHTML = sorted.length ? sorted.map((reading) => `
+          <tr>
+            <td>${escapeHtml(new Date(`${reading.date}T00:00:00`).toLocaleDateString("en-PH", { day: "2-digit", month: "short", year: "numeric" }))}</td>
+            <td>${escapeHtml(reading.group)}</td><td>${escapeHtml(reading.meter)}</td>
+            <td class="person">${escapeHtml(reading.name)}</td>
+            <td class="numeric">${noValue(reading.previous)}</td><td class="numeric">${noValue(reading.current)}</td>
+            <td class="numeric">${noValue(reading.usage)}</td><td>${escapeHtml(reading.collector)}</td>
+            <td><button class="delete-entry" type="button" data-entry-id="${escapeHtml(reading.id)}">Remove</button></td>
+          </tr>`).join("") : '<tr><td class="empty" colspan="9">No upcoming readings saved on this browser yet.</td></tr>';
+      }
 
       for (const [select, values] of [
         [groupEl, [...new Set(data.records.map((r) => r.group))].sort()],
@@ -351,7 +501,52 @@
       [monthEl, groupEl, collectorEl].forEach((el) => el.addEventListener("change", render));
       $("search").addEventListener("input", render);
       $("reset").addEventListener("click", () => { monthEl.value = ""; groupEl.value = ""; collectorEl.value = ""; $("search").value = ""; render(); });
-      $("data-note").textContent = `${data.missingPayments} source records had no numeric payment amount and are excluded from income totals. Data is embedded in this public site.`;
+      memberSelect.addEventListener("change", syncMemberFields);
+      $("reading-form").addEventListener("submit", (event) => {
+        event.preventDefault();
+        const member = membersById.get(memberSelect.value);
+        const date = $("reading-date").value;
+        const previous = member && Number.isFinite(Number(member.current)) ? Number(member.current) : null;
+        const current = Number($("reading-current").value);
+        const collector = $("reading-collector").value.trim();
+        if (!member || !date || !Number.isFinite(current) || current < 0 || !collector) {
+          setEntryStatus("Choose an individual and enter a valid date, current reading, and collector.", "error");
+          return;
+        }
+        if (previous === null) {
+          setEntryStatus("No previous reading is available for this individual.", "error");
+          return;
+        }
+        if (savedReadings.some((reading) => reading.date === date && reading.meter === member.meter && reading.name === member.name)) {
+          setEntryStatus("A reading for this individual and date is already saved.", "error");
+          return;
+        }
+        const entry = {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          date, meter: member.meter, group: member.group, name: member.name,
+          previous, current, usage: Math.max(0, current - previous), collector
+        };
+        savedReadings.push(entry);
+        if (!persistReadings()) {
+          savedReadings.pop();
+          return;
+        }
+        $("reading-current").value = "";
+        renderUpcomingReadings();
+        setEntryStatus("Reading saved in this browser.", "success");
+      });
+      $("upcoming-readings").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-entry-id]");
+        if (!button) return;
+        savedReadings = savedReadings.filter((reading) => reading.id !== button.dataset.entryId);
+        if (persistReadings()) {
+          renderUpcomingReadings();
+          setEntryStatus("Saved reading removed from this browser.", "success");
+        }
+      });
+      $("data-note").textContent = `${data.missingPayments} source records had no numeric payment amount and are excluded from income totals. Historical data is public. New readings are saved only in this browser and are not shared online.`;
+      if (storageError) setEntryStatus(storageError, "error");
+      renderUpcomingReadings();
       render();
     })();
   </script>
